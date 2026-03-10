@@ -1,0 +1,778 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>iPAD TRACKER</title>
+<link href="https://fonts.googleapis.com/css2?family=DM+Mono:ital,wght@0,300;0,400;0,500;1,300&family=Syne:wght@700;800&display=swap" rel="stylesheet">
+<style>
+:root {
+  --bg: #f5f3ee;
+  --surface: #ffffff;
+  --border: #e2ddd6;
+  --border2: #ccc7be;
+  --ink: #1a1815;
+  --muted: #8a8479;
+  --blue: #0057ff;
+  --blue-light: #e8eeff;
+  --blue-mid: #c5d4ff;
+  --red: #e53935;
+  --red-light: #fdecea;
+  --green: #00a86b;
+  --green-light: #e6f7f2;
+  --amber: #e67e00;
+  --amber-light: #fff4e6;
+  --shadow: 0 1px 3px rgba(0,0,0,0.08), 0 4px 16px rgba(0,0,0,0.05);
+  --shadow-lg: 0 8px 32px rgba(0,0,0,0.14);
+}
+* { margin:0; padding:0; box-sizing:border-box; }
+body { background:var(--bg); color:var(--ink); font-family:'DM Mono',monospace; min-height:100vh; }
+
+/* ── TOPBAR ── */
+.topbar {
+  background:var(--ink); color:#fff;
+  padding:0 28px; height:54px;
+  display:flex; align-items:center; gap:20px;
+  position:sticky; top:0; z-index:100;
+}
+.brand {
+  font-family:'Syne',sans-serif; font-size:1.05rem; font-weight:800;
+  display:flex; align-items:center; gap:8px; white-space:nowrap;
+}
+.brand-icon {
+  width:30px; height:30px; background:var(--blue);
+  border-radius:7px; display:flex; align-items:center; justify-content:center;
+  font-size:1rem;
+}
+.topbar-stats {
+  display:flex; margin-left:auto;
+  border:1px solid rgba(255,255,255,0.12); border-radius:6px; overflow:hidden;
+}
+.ts { padding:5px 14px; border-right:1px solid rgba(255,255,255,0.12); text-align:center; }
+.ts:last-child { border-right:none; }
+.ts strong { display:block; font-size:1rem; font-weight:500; }
+.ts span { color:rgba(255,255,255,0.4); font-size:0.58rem; text-transform:uppercase; letter-spacing:0.1em; }
+.ts.active-stat strong { color:#4ade80; }
+.ts.repair-stat strong { color:#fbbf24; }
+.ts.retired-stat strong { color:#f87171; }
+
+.sync-btn {
+  background:rgba(255,255,255,0.08); border:1px solid rgba(255,255,255,0.15);
+  color:rgba(255,255,255,0.7); font-family:'DM Mono',monospace; font-size:0.7rem;
+  padding:6px 12px; border-radius:5px; cursor:pointer;
+  display:flex; align-items:center; gap:5px; letter-spacing:0.05em; transition:all 0.15s;
+}
+.sync-btn:hover { background:rgba(255,255,255,0.18); color:#fff; }
+.sync-btn.spinning .si { animation:spin 0.8s linear infinite; display:inline-block; }
+@keyframes spin { to { transform:rotate(360deg); } }
+
+/* ── SETUP & CONN STRIPS ── */
+
+
+/* ── LAYOUT ── */
+.layout {
+  display:grid; grid-template-columns:400px 1fr;
+  min-height:calc(100vh - 54px);
+}
+
+/* ── SIDEBAR ── */
+.sidebar {
+  background:var(--surface); border-right:1px solid var(--border);
+  display:flex; flex-direction:column; overflow:hidden;
+}
+.sidebar-tabs { display:flex; border-bottom:1px solid var(--border); }
+.tab-btn {
+  flex:1; padding:11px 6px; background:none; border:none;
+  border-bottom:2px solid transparent; font-family:'DM Mono',monospace;
+  font-size:0.62rem; letter-spacing:0.1em; text-transform:uppercase;
+  color:var(--muted); cursor:pointer; transition:all 0.15s;
+}
+.tab-btn.active { color:var(--blue); border-bottom-color:var(--blue); }
+.tab-btn:hover:not(.active) { color:var(--ink); }
+
+.tab-pane { display:none; flex:1; overflow-y:auto; padding:18px; }
+.tab-pane.active { display:flex; flex-direction:column; gap:12px; }
+
+/* FORM */
+.field { display:flex; flex-direction:column; gap:4px; }
+.field label { font-size:0.62rem; letter-spacing:0.1em; text-transform:uppercase; color:var(--muted); }
+.field input, .field select {
+  background:var(--bg); border:1.5px solid var(--border); color:var(--ink);
+  font-family:'DM Mono',monospace; font-size:0.82rem; padding:8px 11px;
+  border-radius:6px; outline:none; transition:border-color 0.15s, box-shadow 0.15s; width:100%;
+}
+.field input:focus, .field select:focus {
+  border-color:var(--blue); box-shadow:0 0 0 3px rgba(0,87,255,0.08); background:#fff;
+}
+.field select option { background:#fff; }
+.field .req { color:var(--blue); }
+
+.two-col { display:grid; grid-template-columns:1fr 1fr; gap:10px; }
+
+.scan-wrap { position:relative; }
+.scan-wrap input { padding-left:36px; font-size:0.88rem; background:#fff; border-color:var(--border2); }
+.scan-wrap .sc-icon { position:absolute; left:11px; top:50%; transform:translateY(-50%); font-size:0.95rem; color:var(--muted); pointer-events:none; }
+
+.section-divider {
+  display:flex; align-items:center; gap:8px; color:var(--muted); font-size:0.6rem;
+  letter-spacing:0.12em; text-transform:uppercase;
+}
+.section-divider::before, .section-divider::after { content:''; flex:1; height:1px; background:var(--border); }
+
+.scan-anim {
+  display:flex; align-items:center; justify-content:center; gap:7px;
+  padding:8px; background:var(--blue-light); border:1px dashed var(--blue);
+  border-radius:6px; font-size:0.68rem; color:var(--blue); letter-spacing:0.08em;
+  text-transform:uppercase; opacity:0; transition:opacity 0.2s; pointer-events:none;
+}
+.scan-anim.show { opacity:1; }
+.scan-anim .pd { width:7px; height:7px; background:var(--blue); border-radius:50%; animation:pulse 0.7s infinite; }
+
+.submit-btn {
+  background:var(--blue); color:#fff; border:none;
+  font-family:'Syne',sans-serif; font-weight:700; font-size:0.8rem;
+  letter-spacing:0.04em; padding:11px; border-radius:8px; cursor:pointer; width:100%;
+  transition:all 0.15s; margin-top:2px;
+}
+.submit-btn:hover { background:#0040cc; transform:translateY(-1px); box-shadow:0 4px 14px rgba(0,87,255,0.3); }
+.submit-btn:active { transform:translateY(0); }
+.submit-btn:disabled { background:var(--muted); cursor:not-allowed; transform:none; box-shadow:none; }
+
+/* ── SCAN RESULT CARD ── */
+.lookup-wrap { display:flex; flex-direction:column; gap:10px; }
+
+.result-card {
+  background:var(--bg); border:1.5px solid var(--border);
+  border-radius:10px; overflow:hidden; min-height:140px;
+  display:flex; align-items:center; justify-content:center;
+}
+
+.rc-empty { color:var(--muted); font-size:0.72rem; text-align:center; line-height:1.7; padding:24px; }
+.rc-not-found { text-align:center; padding:24px; }
+.rc-nf-icon { font-size:2rem; margin-bottom:6px; }
+.rc-nf-text { color:var(--red); font-size:0.82rem; font-family:'Syne',sans-serif; font-weight:700; }
+.rc-nf-serial { color:var(--muted); font-size:0.65rem; margin-top:4px; }
+
+/* The iPad info card */
+.rc-info { width:100%; }
+
+.rc-header {
+  background:var(--ink); color:#fff; padding:14px 16px;
+  display:flex; align-items:flex-start; justify-content:space-between;
+  gap:10px;
+}
+.rc-ipad-num {
+  font-family:'Syne',sans-serif; font-size:2rem; font-weight:800;
+  line-height:1; letter-spacing:-0.02em;
+}
+.rc-model-name { font-size:0.72rem; color:rgba(255,255,255,0.55); margin-top:3px; letter-spacing:0.04em; }
+.rc-status-pill {
+  padding:4px 10px; border-radius:20px; font-size:0.62rem;
+  letter-spacing:0.1em; text-transform:uppercase; font-weight:600; white-space:nowrap;
+}
+.rsp-active  { background:rgba(74,222,128,0.2); color:#4ade80; }
+.rsp-repair  { background:rgba(251,191,36,0.2); color:#fbbf24; }
+.rsp-retired { background:rgba(248,113,113,0.2); color:#f87171; }
+
+.rc-body { padding:12px 16px; display:flex; flex-direction:column; gap:8px; }
+
+.rc-grid { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.rc-field {
+  background:#fff; border:1px solid var(--border);
+  border-radius:6px; padding:8px 10px;
+}
+.rc-field.full { grid-column:1/-1; }
+.rc-field .rcf-label {
+  font-size:0.56rem; letter-spacing:0.12em; text-transform:uppercase;
+  color:var(--muted); display:block; margin-bottom:2px;
+}
+.rc-field .rcf-val { font-size:0.8rem; color:var(--ink); font-weight:500; }
+.rc-field .rcf-val.empty { color:var(--muted); font-style:italic; font-weight:400; font-size:0.72rem; }
+
+.rc-actions { display:flex; gap:6px; padding:0 16px 12px; }
+.rca-btn {
+  flex:1; padding:7px; border-radius:5px; font-family:'DM Mono',monospace;
+  font-size:0.62rem; letter-spacing:0.08em; text-transform:uppercase;
+  cursor:pointer; border:1px solid var(--border); background:var(--bg);
+  color:var(--muted); transition:all 0.1s; text-align:center;
+}
+.rca-btn:hover { border-color:var(--blue); color:var(--blue); background:var(--blue-light); }
+.rca-btn.danger:hover { border-color:var(--red); color:var(--red); background:var(--red-light); }
+
+/* ── CONTENT / TABLE ── */
+.content { display:flex; flex-direction:column; overflow:hidden; }
+.content-header {
+  padding:14px 22px; border-bottom:1px solid var(--border);
+  display:flex; align-items:center; gap:10px; background:var(--surface);
+  flex-wrap:wrap;
+}
+.content-title { font-family:'Syne',sans-serif; font-size:0.95rem; font-weight:800; letter-spacing:-0.01em; }
+.filter-bar { display:flex; gap:7px; margin-left:auto; flex-wrap:wrap; }
+.filter-input {
+  background:var(--bg); border:1.5px solid var(--border); color:var(--ink);
+  font-family:'DM Mono',monospace; font-size:0.72rem; padding:6px 11px;
+  border-radius:6px; outline:none; width:170px;
+}
+.filter-input:focus { border-color:var(--blue); }
+.filter-select {
+  background:var(--bg); border:1.5px solid var(--border); color:var(--ink);
+  font-family:'DM Mono',monospace; font-size:0.7rem; padding:6px 9px;
+  border-radius:6px; outline:none;
+}
+.filter-select:focus { border-color:var(--blue); }
+
+.table-scroll { flex:1; overflow-y:auto; }
+table { width:100%; border-collapse:collapse; font-size:0.76rem; }
+thead { position:sticky; top:0; z-index:10; background:var(--bg); }
+th {
+  text-align:left; padding:9px 14px; font-size:0.6rem; letter-spacing:0.12em;
+  text-transform:uppercase; color:var(--muted); border-bottom:1px solid var(--border);
+  white-space:nowrap; cursor:pointer; user-select:none;
+}
+th:hover { color:var(--ink); }
+th.sorted { color:var(--blue); }
+td { padding:10px 14px; border-bottom:1px solid var(--border); vertical-align:middle; }
+tr:hover td { background:rgba(0,87,255,0.018); }
+tr.hl td { background:rgba(0,87,255,0.06); }
+
+.td-num { font-family:'Syne',sans-serif; font-weight:800; font-size:0.95rem; }
+.td-serial { color:var(--muted); font-size:0.68rem; letter-spacing:0.03em; }
+.td-model-num { font-size:0.7rem; color:var(--muted); }
+
+.sbadge {
+  display:inline-flex; align-items:center; gap:3px;
+  padding:2px 8px; border-radius:20px; font-size:0.6rem;
+  letter-spacing:0.08em; text-transform:uppercase; font-weight:600;
+}
+.sb-active  { background:var(--green-light); color:var(--green); }
+.sb-repair  { background:var(--amber-light); color:var(--amber); }
+.sb-retired { background:var(--red-light); color:var(--red); }
+
+.row-acts { display:flex; gap:4px; }
+.ra { background:none; border:1px solid var(--border); color:var(--muted); font-family:'DM Mono',monospace; font-size:0.6rem; padding:3px 8px; border-radius:4px; cursor:pointer; transition:all 0.1s; }
+.ra:hover { border-color:var(--blue); color:var(--blue); background:var(--blue-light); }
+.ra.del:hover { border-color:var(--red); color:var(--red); background:var(--red-light); }
+
+.empty-state { text-align:center; padding:70px 20px; color:var(--muted); }
+.empty-state .ei { font-size:2.2rem; margin-bottom:8px; }
+.empty-state .et { font-size:0.78rem; letter-spacing:0.08em; text-transform:uppercase; }
+.empty-state .es { font-size:0.68rem; margin-top:5px; opacity:0.7; }
+.loading-state { text-align:center; padding:50px; color:var(--blue); font-size:0.72rem; letter-spacing:0.1em; animation:blink 1s step-end infinite; }
+@keyframes blink { 50%{opacity:0.3} }
+
+/* ── MODAL ── */
+.modal-overlay {
+  position:fixed; inset:0; background:rgba(26,24,21,0.55);
+  z-index:200; display:flex; align-items:center; justify-content:center;
+  opacity:0; pointer-events:none; transition:opacity 0.2s; backdrop-filter:blur(3px);
+}
+.modal-overlay.open { opacity:1; pointer-events:all; }
+.modal {
+  background:var(--surface); border-radius:12px; padding:26px;
+  width:460px; max-width:95vw; box-shadow:var(--shadow-lg);
+  transform:scale(0.94); transition:transform 0.2s; max-height:90vh; overflow-y:auto;
+}
+.modal-overlay.open .modal { transform:scale(1); }
+.modal-title { font-family:'Syne',sans-serif; font-size:1.05rem; font-weight:800; margin-bottom:18px; }
+.modal-fields { display:flex; flex-direction:column; gap:11px; }
+.modal-actions { display:flex; gap:8px; margin-top:18px; }
+.modal-save { flex:1; background:var(--blue); color:#fff; border:none; font-family:'Syne',sans-serif; font-weight:700; font-size:0.8rem; padding:10px; border-radius:6px; cursor:pointer; }
+.modal-save:hover { background:#0040cc; }
+.modal-cancel { background:none; border:1.5px solid var(--border); color:var(--muted); font-family:'DM Mono',monospace; font-size:0.72rem; padding:10px 14px; border-radius:6px; cursor:pointer; }
+.modal-cancel:hover { border-color:var(--ink); color:var(--ink); }
+
+/* ── TOAST ── */
+.toast {
+  position:fixed; bottom:22px; right:22px; background:var(--ink); color:#fff;
+  padding:11px 16px; border-radius:8px; font-size:0.72rem; z-index:999;
+  transform:translateY(70px); opacity:0; transition:all 0.3s cubic-bezier(0.34,1.56,0.64,1);
+  box-shadow:var(--shadow-lg); display:flex; align-items:center; gap:9px; max-width:260px;
+}
+.toast.show { transform:translateY(0); opacity:1; }
+.toast .ti { font-size:0.9rem; }
+.toast.ok .ti { color:#4ade80; }
+.toast.err .ti { color:#f87171; }
+.toast.warn .ti { color:#fbbf24; }
+</style>
+</head>
+<body>
+
+<!-- TOPBAR -->
+<div class="topbar">
+  <div class="brand"><div class="brand-icon">📱</div>iPAD TRACKER</div>
+  <div class="topbar-stats">
+    <div class="ts"><strong id="st-total">0</strong><span>Total</span></div>
+    <div class="ts active-stat"><strong id="st-active">0</strong><span>Active</span></div>
+    <div class="ts repair-stat"><strong id="st-repair">0</strong><span>Repair</span></div>
+    <div class="ts retired-stat"><strong id="st-retired">0</strong><span>Retired</span></div>
+  </div>
+  <button class="sync-btn" id="sync-btn" onclick="loadData()"><span class="si">↻</span> Sync</button>
+</div>
+
+
+
+<!-- LAYOUT -->
+<div class="layout">
+
+  <!-- SIDEBAR -->
+  <div class="sidebar">
+    <div class="sidebar-tabs">
+      <button class="tab-btn active" onclick="switchTab('add')">＋ Add iPad</button>
+      <button class="tab-btn" onclick="switchTab('scan')">⌖ Scan Lookup</button>
+    </div>
+
+    <!-- ADD TAB -->
+    <div class="tab-pane active" id="tab-add">
+
+      <div class="section-divider">Identification</div>
+
+      <div class="field">
+        <label>Barcode / Serial Number <span class="req">*</span></label>
+        <div class="scan-wrap">
+          <span class="sc-icon">▦</span>
+          <input type="text" id="f-serial" placeholder="Scan or type serial..." autocomplete="off">
+        </div>
+      </div>
+      <div class="scan-anim" id="scan-anim-add"><span class="pd"></span> SCANNING...</div>
+
+      <div class="two-col">
+        <div class="field">
+          <label>iPad Number <span class="req">*</span></label>
+          <input type="text" id="f-ipad-num" placeholder="e.g. iPad-042">
+        </div>
+        <div class="field">
+          <label>Status</label>
+          <select id="f-status">
+            <option value="Active">Active</option>
+            <option value="In Repair">In Repair</option>
+            <option value="Retired">Retired</option>
+          </select>
+        </div>
+      </div>
+
+      <div class="section-divider">Device Info</div>
+
+      <div class="field">
+        <label>Model Name <span class="req">*</span></label>
+        <select id="f-model-name">
+          <option value="">— Select Model Name —</option>
+          <option>iPad 5 Gen</option>
+          <option>iPad 9 Gen</option>
+          <option>iPad 10 Gen</option>
+          <option>Moto G35</option>
+          <option>iPad mini</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Model Number <span class="req">*</span></label>
+        <input type="text" id="f-model-num" placeholder="e.g. A2696, MQ6G3LL/A">
+      </div>
+
+      <div class="section-divider">Assignment</div>
+
+      <div class="field">
+        <label>Department <span class="req">*</span></label>
+        <select id="f-dept">
+          <option value="">— Select Department —</option>
+          <option>Decoration</option><option>Pastry</option><option>Checkers</option>
+          <option>Bakery</option><option>Hot Kitchen</option><option>Cold Kitchen</option>
+          <option>Logistics</option><option>Warehouse</option><option>Other</option>
+        </select>
+      </div>
+
+      <div class="field">
+        <label>Assigned To</label>
+        <input type="text" id="f-assigned" placeholder="Employee name (optional)">
+      </div>
+
+      <div class="field">
+        <label>Notes</label>
+        <input type="text" id="f-notes" placeholder="Any notes...">
+      </div>
+
+      <button class="submit-btn" id="submit-btn" onclick="submitIpad()">+ ADD iPAD</button>
+    </div>
+
+    <!-- SCAN TAB -->
+    <div class="tab-pane" id="tab-scan">
+      <div class="lookup-wrap">
+        <div class="field">
+          <label>Scan Serial / Barcode</label>
+          <div class="scan-wrap">
+            <span class="sc-icon">⌖</span>
+            <input type="text" id="lookup-serial" placeholder="Scan or type serial..." autocomplete="off">
+          </div>
+        </div>
+        <div class="scan-anim" id="scan-anim-lookup"><span class="pd"></span> LOOKING UP...</div>
+        <div class="result-card" id="result-card">
+          <div class="rc-empty">Scan a barcode or type a serial<br>number to look up an iPad</div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- TABLE -->
+  <div class="content">
+    <div class="content-header">
+      <div class="content-title">All iPads</div>
+      <div class="filter-bar">
+        <input type="text" class="filter-input" id="filter-search" placeholder="Search..." oninput="renderTable()">
+        <select class="filter-select" id="filter-dept" onchange="renderTable()">
+          <option value="">All Departments</option>
+          <option>Decoration</option><option>Pastry</option><option>Checkers</option>
+          <option>Bakery</option><option>Hot Kitchen</option><option>Cold Kitchen</option>
+          <option>Logistics</option><option>Warehouse</option><option>Other</option>
+        </select>
+        <select class="filter-select" id="filter-status" onchange="renderTable()">
+          <option value="">All Status</option>
+          <option value="Active">Active</option>
+          <option value="In Repair">In Repair</option>
+          <option value="Retired">Retired</option>
+        </select>
+      </div>
+    </div>
+    <div class="table-scroll">
+      <table>
+        <thead><tr>
+          <th onclick="sortBy('ipadNum')">iPad # ↕</th>
+          <th onclick="sortBy('serial')">Serial ↕</th>
+          <th onclick="sortBy('dept')">Department ↕</th>
+          <th onclick="sortBy('assigned')">Assigned To ↕</th>
+          <th onclick="sortBy('modelName')">Model Name ↕</th>
+          <th onclick="sortBy('modelNum')">Model No. ↕</th>
+          <th onclick="sortBy('status')">Status ↕</th>
+          <th>Notes</th>
+          <th>Actions</th>
+        </tr></thead>
+        <tbody id="tbody">
+          <tr><td colspan="9" class="loading-state">CONNECT YOUR GOOGLE SHEET TO BEGIN</td></tr>
+        </tbody>
+      </table>
+    </div>
+  </div>
+</div>
+
+<!-- EDIT MODAL -->
+<div class="modal-overlay" id="modal">
+  <div class="modal">
+    <div class="modal-title">Edit iPad</div>
+    <div class="modal-fields">
+      <div class="field"><label>Serial (read-only)</label><input type="text" id="m-serial" readonly style="opacity:0.5;cursor:default"></div>
+      <div class="two-col">
+        <div class="field"><label>iPad Number</label><input type="text" id="m-ipad-num"></div>
+        <div class="field"><label>Status</label>
+          <select id="m-status"><option value="Active">Active</option><option value="In Repair">In Repair</option><option value="Retired">Retired</option></select>
+        </div>
+      </div>
+      <div class="field"><label>Model Name</label>
+        <select id="m-model-name">
+          <option value="">— Select —</option>
+          <option>iPad 5 Gen</option><option>iPad 9 Gen</option>
+          <option>iPad 10 Gen</option><option>iPad mini</option>        
+        </select>
+      </div>
+      <div class="field"><label>Model Number</label><input type="text" id="m-model-num" placeholder="e.g. A2696"></div>
+      <div class="field"><label>Department</label>
+        <select id="m-dept">
+          <option value="">All Departments</option>
+          <option>Decoration</option><option>Pastry</option><option>Checkers</option>
+          <option>Bakery</option><option>Hot Kitchen</option><option>Cold Kitchen</option>
+          <option>Logistics</option><option>Warehouse</option><option>Other</option>
+        </select>
+      </div>
+      <div class="field"><label>Assigned To</label><input type="text" id="m-assigned"></div>
+      <div class="field"><label>Notes</label><input type="text" id="m-notes"></div>
+    </div>
+    <div class="modal-actions">
+      <button class="modal-cancel" onclick="closeModal()">Cancel</button>
+      <button class="modal-save" onclick="saveEdit()">Save Changes</button>
+    </div>
+  </div>
+</div>
+
+<!-- TOAST -->
+<div class="toast" id="toast"><span class="ti" id="ti">✓</span><span id="tm"></span></div>
+
+<script>
+const SCRIPT_URL = 'https://script.google.com/macros/s/AKfycbyEjwTQZXLi1Nl3Eauw4R7Q8acrE6luVOsaU8pYBsf9XwuFtyffZwLr2gUbI1o_WnRs/exec';
+let ipads = [];
+let sortCol = 'ipadNum', sortAsc = true;
+let editSerial = null;
+
+(function(){ loadData(); })();
+
+// ── API ─────────────────────────────────────────────────────────
+async function api(action, body={}){
+  try {
+    // Always use GET with params to avoid CORS preflight issues
+    // when running from file:// or different origins
+    const params = new URLSearchParams({ action, ...body });
+    const url = SCRIPT_URL + '?' + params.toString();
+    const res = await fetch(url, {
+      method: 'GET',
+      redirect: 'follow'
+    });
+    const text = await res.text();
+    let data;
+    try { data = JSON.parse(text); }
+    catch(pe) { throw new Error('Invalid response from server'); }
+    if(data.error) throw new Error(data.error);
+    return data;
+  } catch(e){ toast('Error: '+e.message,'err'); return null; }
+}
+
+// ── Load ────────────────────────────────────────────────────────
+async function loadData(){
+  const btn = document.getElementById('sync-btn');
+  btn.classList.add('spinning');
+  document.getElementById('tbody').innerHTML='<tr><td colspan="9" class="loading-state">SYNCING WITH GOOGLE SHEETS...</td></tr>';
+  const data = await api('getAll');
+  btn.classList.remove('spinning');
+  if(data && data.items){ ipads=data.items; renderTable(); updateStats(); toast('Loaded '+ipads.length+' iPads','ok'); }
+}
+
+// ── Submit ──────────────────────────────────────────────────────
+async function submitIpad(){
+  const serial    = document.getElementById('f-serial').value.trim();
+  const ipadNum   = document.getElementById('f-ipad-num').value.trim();
+  const modelName = document.getElementById('f-model-name').value;
+  const modelNum  = document.getElementById('f-model-num').value.trim();
+  const dept      = document.getElementById('f-dept').value;
+  const assigned  = document.getElementById('f-assigned').value.trim();
+  const status    = document.getElementById('f-status').value;
+  const notes     = document.getElementById('f-notes').value.trim();
+
+  if(!serial)   { toast('Serial number required','err'); return; }
+  if(!ipadNum)  { toast('iPad number required','err'); return; }
+  if(!modelName){ toast('Model name required','err'); return; }
+  if(!modelNum) { toast('Model number required','err'); return; }
+  if(!dept)     { toast('Department required','err'); return; }
+
+  const btn = document.getElementById('submit-btn');
+  btn.disabled=true; btn.textContent='SAVING...';
+  showScanAnim('scan-anim-add');
+
+  const result = await api('add',{serial,ipadNum,modelName,modelNum,dept,assigned,status,notes});
+  btn.disabled=false; btn.textContent='+ ADD iPAD';
+
+  if(result){
+    const ex = ipads.find(i=>i.serial===serial);
+    const item = {serial,ipadNum,modelName,modelNum,dept,assigned,status,notes};
+    if(ex) Object.assign(ex,item); else ipads.push(item);
+    renderTable(); updateStats(); clearForm();
+    toast(result.action==='added' ? 'iPad added ✓' : 'iPad updated ✓','ok');
+  }
+}
+
+function clearForm(){
+  ['f-serial','f-ipad-num','f-model-num','f-assigned','f-notes'].forEach(id=>document.getElementById(id).value='');
+  document.getElementById('f-model-name').value='';
+  document.getElementById('f-dept').value='';
+  document.getElementById('f-status').value='Active';
+}
+
+// ── Lookup ──────────────────────────────────────────────────────
+function lookupSerial(raw){
+  const serial = raw.trim(); if(!serial) return;
+  showScanAnim('scan-anim-lookup');
+  const item = ipads.find(i => i.serial===serial || i.ipadNum===serial);
+  const card = document.getElementById('result-card');
+
+  if(!item){
+    card.innerHTML=`<div class="rc-not-found"><div class="rc-nf-icon">🔍</div><div class="rc-nf-text">Not Found</div><div class="rc-nf-serial">${serial}</div></div>`;
+    return;
+  }
+
+  const spClass = item.status==='Active' ? 'rsp-active' : item.status==='In Repair' ? 'rsp-repair' : 'rsp-retired';
+
+  card.innerHTML=`
+  <div class="rc-info">
+    <div class="rc-header">
+      <div>
+        <div class="rc-ipad-num">${item.ipadNum}</div>
+        <div class="rc-model-name">${item.modelName || '—'}</div>
+      </div>
+      <span class="rc-status-pill ${spClass}">${item.status}</span>
+    </div>
+    <div class="rc-body">
+      <div class="rc-grid">
+        <div class="rc-field">
+          <span class="rcf-label">Department</span>
+          <span class="rcf-val">${item.dept || '<span class="empty">—</span>'}</span>
+        </div>
+        <div class="rc-field">
+          <span class="rcf-label">iPad Number</span>
+          <span class="rcf-val">${item.ipadNum}</span>
+        </div>
+        <div class="rc-field">
+          <span class="rcf-label">Serial Number</span>
+          <span class="rcf-val" style="font-size:0.72rem;letter-spacing:0.03em">${item.serial}</span>
+        </div>
+        <div class="rc-field">
+          <span class="rcf-label">Model Number</span>
+          <span class="rcf-val">${item.modelNum || '<span class="empty">—</span>'}</span>
+        </div>
+        <div class="rc-field">
+          <span class="rcf-label">Model Name</span>
+          <span class="rcf-val">${item.modelName || '<span class="empty">—</span>'}</span>
+        </div>
+        <div class="rc-field">
+          <span class="rcf-label">Assigned To</span>
+          <span class="rcf-val ${item.assigned ? '' : 'empty'}">${item.assigned || 'Not assigned'}</span>
+        </div>
+        ${item.notes ? `<div class="rc-field full"><span class="rcf-label">Notes</span><span class="rcf-val">${item.notes}</span></div>` : ''}
+      </div>
+    </div>
+    <div class="rc-actions">
+      <div class="rca-btn" onclick="openEdit('${item.serial}')">✎ Edit</div>
+      <div class="rca-btn danger" onclick="deleteIpad('${item.serial}')">✕ Delete</div>
+    </div>
+  </div>`;
+
+  // Highlight table row
+  document.querySelectorAll('tr.hl').forEach(r=>r.classList.remove('hl'));
+  document.querySelectorAll('#tbody tr').forEach(r=>{ if(r.dataset.serial===item.serial) r.classList.add('hl'); });
+}
+
+// ── Delete ──────────────────────────────────────────────────────
+async function deleteIpad(serial){
+  const item = ipads.find(i=>i.serial===serial);
+  if(!item||!confirm(`Delete ${item.ipadNum} (${serial})?`)) return;
+  const result = await api('delete',{serial});
+  if(result){
+    ipads = ipads.filter(i=>i.serial!==serial);
+    renderTable(); updateStats();
+    document.getElementById('result-card').innerHTML='<div class="rc-empty">Scan a barcode or type a serial<br>number to look up an iPad</div>';
+    toast('Deleted: '+item.ipadNum,'err');
+  }
+}
+
+// ── Edit Modal ──────────────────────────────────────────────────
+function openEdit(serial){
+  const item = ipads.find(i=>i.serial===serial); if(!item) return;
+  editSerial=serial;
+  document.getElementById('m-serial').value    = item.serial;
+  document.getElementById('m-ipad-num').value  = item.ipadNum;
+  document.getElementById('m-model-name').value= item.modelName||'';
+  document.getElementById('m-model-num').value = item.modelNum||'';
+  document.getElementById('m-dept').value      = item.dept;
+  document.getElementById('m-assigned').value  = item.assigned||'';
+  document.getElementById('m-status').value    = item.status;
+  document.getElementById('m-notes').value     = item.notes||'';
+  document.getElementById('modal').classList.add('open');
+}
+function closeModal(){ document.getElementById('modal').classList.remove('open'); editSerial=null; }
+document.getElementById('modal').addEventListener('click',function(e){ if(e.target===this) closeModal(); });
+
+async function saveEdit(){
+  if(!editSerial) return;
+  const item = ipads.find(i=>i.serial===editSerial); if(!item) return;
+  const updated = {
+    serial:editSerial,
+    ipadNum:document.getElementById('m-ipad-num').value.trim(),
+    modelName:document.getElementById('m-model-name').value,
+    modelNum:document.getElementById('m-model-num').value.trim(),
+    dept:document.getElementById('m-dept').value,
+    assigned:document.getElementById('m-assigned').value.trim(),
+    status:document.getElementById('m-status').value,
+    notes:document.getElementById('m-notes').value.trim(),
+  };
+  const result = await api('add',updated);
+  if(result){ Object.assign(item,updated); renderTable(); updateStats(); closeModal(); toast('Updated: '+updated.ipadNum,'ok'); }
+}
+
+// ── Table ───────────────────────────────────────────────────────
+function sortBy(col){
+  if(sortCol===col) sortAsc=!sortAsc; else{sortCol=col;sortAsc=true;}
+  renderTable();
+}
+
+function renderTable(){
+  const search = (document.getElementById('filter-search').value||'').toLowerCase();
+  const deptF  = document.getElementById('filter-dept').value;
+  const statF  = document.getElementById('filter-status').value;
+
+  let filtered = ipads.filter(i=>
+    (!search||[i.serial,i.ipadNum,i.dept,i.assigned,i.modelName,i.modelNum,i.notes].some(v=>(v||'').toLowerCase().includes(search)))&&
+    (!deptF||i.dept===deptF)&&(!statF||i.status===statF)
+  );
+
+  filtered.sort((a,b)=>{
+    const va=(a[sortCol]||'').toLowerCase(), vb=(b[sortCol]||'').toLowerCase();
+    return sortAsc?va.localeCompare(vb):vb.localeCompare(va);
+  });
+
+  const tbody=document.getElementById('tbody');
+  if(!filtered.length){
+    tbody.innerHTML=`<tr><td colspan="9"><div class="empty-state"><div class="ei">📱</div><div class="et">${ipads.length?'No results found':'No iPads yet'}</div><div class="es">${ipads.length?'Try adjusting your filters':'Add an iPad using the form'}</div></div></td></tr>`;
+    return;
+  }
+  tbody.innerHTML = filtered.map(item=>{
+    const sc = item.status==='Active'?'sb-active':item.status==='In Repair'?'sb-repair':'sb-retired';
+    return `<tr data-serial="${item.serial}">
+      <td><span class="td-num">${item.ipadNum}</span></td>
+      <td><span class="td-serial">${item.serial}</span></td>
+      <td>${item.dept||'<span style="color:var(--muted)">—</span>'}</td>
+      <td>${item.assigned||'<span style="color:var(--muted)">—</span>'}</td>
+      <td>${item.modelName||'<span style="color:var(--muted)">—</span>'}</td>
+      <td><span class="td-model-num">${item.modelNum||'<span style="color:var(--muted)">—</span>'}</span></td>
+      <td><span class="sbadge ${sc}">${item.status}</span></td>
+      <td style="font-size:0.68rem;color:var(--muted);max-width:140px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${item.notes||'—'}</td>
+      <td><div class="row-acts">
+        <button class="ra" onclick="openEdit('${item.serial}')">Edit</button>
+        <button class="ra del" onclick="deleteIpad('${item.serial}')">Del</button>
+      </div></td>
+    </tr>`;
+  }).join('');
+}
+
+// ── Stats ───────────────────────────────────────────────────────
+function updateStats(){
+  document.getElementById('st-total').textContent   = ipads.length;
+  document.getElementById('st-active').textContent  = ipads.filter(i=>i.status==='Active').length;
+  document.getElementById('st-repair').textContent  = ipads.filter(i=>i.status==='In Repair').length;
+  document.getElementById('st-retired').textContent = ipads.filter(i=>i.status==='Retired').length;
+}
+
+// ── UI Helpers ──────────────────────────────────────────────────
+function switchTab(tab){
+  document.querySelectorAll('.tab-btn').forEach((b,i)=>b.classList.toggle('active',(tab==='add'&&i===0)||(tab==='scan'&&i===1)));
+  document.getElementById('tab-add').classList.toggle('active',tab==='add');
+  document.getElementById('tab-scan').classList.toggle('active',tab==='scan');
+  if(tab==='scan') setTimeout(()=>document.getElementById('lookup-serial').focus(),50);
+  if(tab==='add')  setTimeout(()=>document.getElementById('f-serial').focus(),50);
+}
+
+const _sat={};
+function showScanAnim(id){ const el=document.getElementById(id); el.classList.add('show'); clearTimeout(_sat[id]); _sat[id]=setTimeout(()=>el.classList.remove('show'),1100); }
+
+let _tt;
+function toast(msg,type='ok'){ const el=document.getElementById('toast'); const icons={ok:'✓',err:'✕',warn:'⚠'}; document.getElementById('ti').textContent=icons[type]||'✓'; document.getElementById('tm').textContent=msg; el.className='toast show '+type; clearTimeout(_tt); _tt=setTimeout(()=>el.classList.remove('show'),3000); }
+
+// ── Scanner input ───────────────────────────────────────────────
+document.getElementById('f-serial').addEventListener('keydown',e=>{
+  if(e.key!=='Enter') return;
+  const serial=e.target.value.trim();
+  showScanAnim('scan-anim-add');
+  const ex=ipads.find(i=>i.serial===serial);
+  if(ex){
+    document.getElementById('f-ipad-num').value   = ex.ipadNum;
+    document.getElementById('f-model-name').value = ex.modelName||'';
+    document.getElementById('f-model-num').value  = ex.modelNum||'';
+    document.getElementById('f-dept').value       = ex.dept;
+    document.getElementById('f-assigned').value   = ex.assigned||'';
+    document.getElementById('f-status').value     = ex.status;
+    document.getElementById('f-notes').value      = ex.notes||'';
+    toast('iPad found — edit & save','warn');
+  }
+  document.getElementById('f-ipad-num').focus();
+});
+
+document.getElementById('lookup-serial').addEventListener('keydown',e=>{ if(e.key==='Enter') lookupSerial(e.target.value); });
+let _lt;
+document.getElementById('lookup-serial').addEventListener('input',e=>{ clearTimeout(_lt); if(e.target.value.length>=3) _lt=setTimeout(()=>lookupSerial(e.target.value),350); });
+</script>
+</body>
+</html>
